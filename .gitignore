@@ -1,0 +1,23 @@
+# build artifacts
+/build/
+*.elf
+*.iso
+*.o
+*.bin
+aegis-vmm.iso
+
+# lake / lean
+formal/.lake/
+formal/lake-manifest.json
+formal/lakefile.olean
+
+# tools / editors
+.vscode/
+.idea/
+*~
+*.swp
+.DS_Store
+
+# qemu logs
+*.log
+qemu-out.txt

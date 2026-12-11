@@ -39,8 +39,6 @@ static inline void cli(void) { __asm__ volatile("cli"); }
 static inline void sti(void) { __asm__ volatile("sti"); }
 static inline void lgdt(void *p) { __asm__ volatile("lgdt %0" : : "m"(*(u16 *)p)); }
 static inline void lidt(void *p) { __asm__ volatile("lidt %0" : : "m"(*(u16 *)p)); }
-static inline u64 sgdt_base(void) { struct gdtr g; __asm__ volatile("sgdt %0" : "=m"(g)); return g.base; }
-static inline u64 sidt_base(void) { struct idtr d; __asm__ volatile("sidt %0" : "=m"(d)); return d.base; }
 
 /* Descriptor entry types */
 struct gdt_entry {
@@ -71,6 +69,9 @@ struct idtr {
     u16 limit;
     u64 base;
 } __attribute__((packed));
+
+static inline u64 sgdt_base(void) { struct gdtr g; __asm__ volatile("sgdt %0" : "=m"(g)); return g.base; }
+static inline u64 sidt_base(void) { struct idtr d; __asm__ volatile("sidt %0" : "=m"(d)); return d.base; }
 
 void cpu_check_vmx(void);
 void cpu_fixed_cr_adjust(void);

@@ -21,7 +21,8 @@ static void advance_rip(u64 len) {
 
 /* QEMU `isa-debug-exit` device: writes a value to port 0x501, exits with 0x1|.. */
 static void qemu_debug_exit(u8 code) {
-    __asm__ volatile("outb %0, %1" : : "a"(code), "Nd"(0x501));
+    u16 port = 0x501; /* > 255 -> 16-bit port, must sit in DX */
+    __asm__ volatile("outb %0, %1" : : "a"(code), "d"(port));
 }
 
 static void vmxoff_and_stop(const char *why) {
@@ -39,18 +40,18 @@ void vmexit_dispatch(struct guest_regs *regs) {
         u32 leaf = (u32)regs->rax;
         if (leaf == 0x40000000) {
             /* hypervisor interface: EBX:ECX:EDX = "AEGIS-VMM\0\0\0" */
-            regs->eax = 0x40000000;                 /* max hypervisor leaf */
-            regs->ebx = 0x49474541;                 /* AEGI */
-            regs->ecx = 0x4D562D53;                 /* S-VM */
-            regs->edx = 0x0000004D;                 /* M\0\0\0 */
+            regs->rax = 0x40000000;                 /* max hypervisor leaf */
+            regs->rbx = 0x49474541;                 /* AEGI */
+            regs->rcx = 0x4D562D53;                 /* S-VM */
+            regs->rdx = 0x0000004D;                 /* M\0\0\0 */
             kprintf("[vmexit] CPUID 0x40000000 -> \"AEGIS-VMM\"\n");
         } else if (leaf == 0) {
-            regs->eax = 0x16;
-            regs->ebx = 0x756E6547;                 /* Genu */
-            regs->ecx = 0x6C65746E;                 /* ntel */
-            regs->edx = 0x49656E69;                 /* ineI */
+            regs->rax = 0x16;
+            regs->rbx = 0x756E6547;                 /* Genu */
+            regs->rcx = 0x6C65746E;                 /* ntel */
+            regs->rdx = 0x49656E69;                 /* ineI */
         } else {
-            regs->eax = 0; regs->ebx = 0; regs->ecx = 0; regs->edx = 0;
+            regs->rax = 0; regs->rbx = 0; regs->rcx = 0; regs->rdx = 0;
         }
         advance_rip(vmread(VM_EXIT_INSTR_LEN));
         break;

@@ -10,9 +10,10 @@
 #include "mm.h"
 #include "vmm.h"
 
-/* The flat guest payload (guest/payload.asm -> build/guest.bin -> objcopy). */
-extern char _binary_guest_bin_start[];
-extern char _binary_guest_bin_end[];
+/* The flat guest payload (guest/payload.asm -> .guest_blob via objcopy; its
+ * bounds are defined by linker.ld as __guest_start/__guest_end). */
+extern char __guest_start[];
+extern char __guest_end[];
 
 static u8 host_stack[4096] __attribute__((aligned(16)));
 static struct vcpu vc;
@@ -27,8 +28,8 @@ void kmain(void *mbi) {
     mm_init(0);
 
     /* Host physical address of the payload blob == its VMA (identity map). */
-    u64 blob = (u64)(unsigned long)_binary_guest_bin_start;
-    u64 blob_end = (u64)(unsigned long)_binary_guest_bin_end;
+    u64 blob = (u64)(unsigned long)__guest_start;
+    u64 blob_end = (u64)(unsigned long)__guest_end;
     kprintf("[aegis] guest payload @ %#lx size=%lu bytes\n", blob, blob_end - blob);
 
     vc.vmxon_region = (u64)mm_alloc_page() << 12;

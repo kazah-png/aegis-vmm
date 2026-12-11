@@ -45,12 +45,12 @@ SECTIONS {
         __bss_end = .;
     } :data
 
-    /* Flat guest payload blob (kept as a raw object; copied to guest phys). */
+    /* Flat guest payload blob (renamed to .guest_blob by objcopy; a raw object
+     * that the EPT maps into guest physical memory). */
     . = ALIGN(0x1000);
     .guest : {
         __guest_start = .;
-        *(.data._binary_guest_bin_start .guest_blob)  /* provided by guest-obj.o */
-        KEEP(*(.data*))
+        KEEP(*(.guest_blob))
         __guest_end = .;
     } :data
 

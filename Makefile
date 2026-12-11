@@ -51,7 +51,8 @@ $(GUEST_BIN): guest/payload.asm | $(BUILD)
 	$(NASM) -f bin $< -o $@
 
 $(GUEST_OBJ): $(GUEST_BIN)
-	$(OBJCOPY) -I binary -O elf64-x86-64 -B i386:x86-64 $(GUEST_BIN) $@
+	$(OBJCOPY) -I binary -O elf64-x86-64 -B i386:x86-64 \
+	  --rename-section .data=.guest_blob,alloc,load,readonly,data $(GUEST_BIN) $@
 
 $(KERNEL): $(OBJS) linker.ld
 	$(LD) $(LDFLAGS) -T linker.ld -o $@ $(OBJS)

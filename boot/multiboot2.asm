@@ -1,7 +1,8 @@
 ; boot/multiboot2.asm
-; AEGIS-VMM 64-bit boot: Multiboot2 header, early 32-bit stub, GDT64, PAE,
-; 4-level identity map (2 MiB huge pages over the first 1 GiB), EFER.LME,
-; long-mode switch, then jump to kmain (src/main.c).
+; AEGIS-VMM 64-bit boot: Multiboot2 header (spec-correct for a 64-bit ELF;
+; booted by GRUB2 via the ISO, since QEMU `-kernel` only accepts multiboot for
+; 32-bit ELF kernels). Early 32-bit stub, GDT64, PAE, 4-level identity map with
+; 2 MiB huge pages over the first 1 GiB, EFER.LME, long-mode switch, kmain.
 ;
 ; Assemble: nasm -f elf64
 
@@ -28,6 +29,7 @@ bits 32
 
 global _start
 extern kmain
+extern __stack_top    ; defined by linker.ld (16 KiB in .bss)
 
 ; ---------------------------------------------------------------------------
 ; Minimal flat GDT (stored in 32-bit space, far-jumped before long mode).
@@ -50,8 +52,8 @@ gdt_ptr:
 
 ; ---------------------------------------------------------------------------
 ; Early page tables: PML4[0] -> PDPT[0] -> PD with 2 MiB huge pages mapping
-; the first 1 GiB identity (PAE requires 32-byte alignment; we place them in
-; .bss so we zero + set up at runtime).
+; the first 1 GiB identity (PAE requires 32-byte alignment; they live in .bss
+; and are populated at runtime).
 ; ---------------------------------------------------------------------------
 section .bss
 align 4096
@@ -65,19 +67,17 @@ pd_low:
 section .text
 
 _start:
-    ; EAX has the Multiboot2 magic (0x36d76289) — save for kmain (EBX = info ptr).
-    ; We keep EBX (boot info) and pass it as an argument to kmain.
+    ; EAX = Multiboot magic, EBX = MB info pointer (booted by GRUB).
     mov   edi, ebx                  ; arg0 = multiboot info pointer
 
     ; ---- build 64-bit page tables ----
     cld
-    ; zero PML4, PDPT, PD
     lea   edi, [pml4]
     mov   ecx, (4096*3)/4
     xor   eax, eax
 rep stosd
 
-    ; PML4[0] -> PDPT (present|rw, bit1 = write, bit7 = PS not here; just PRESENT|WR)
+    ; PML4[0] -> PDPT (present | write)
     lea   eax, [pdpt]
     or    eax, 3
     mov   dword [pml4], eax
@@ -86,9 +86,9 @@ rep stosd
     or    eax, 3
     mov   dword [pdpt], eax
 
-    ; PD[0..511] -> 2 MiB huge pages covering 0..1 GiB
+    ; PD[0..511] -> 2 MiB huge pages covering 0..1 GiB (present|write|PS)
     lea   edi, [pd_low]
-    mov   eax, 0x00000087           ; present|write|PS(1<<7) | 4K? no: 0x87 = P|RW|PS
+    mov   eax, 0x00000087
     xor   ecx, ecx
 .set_pt:
     mov   dword [edi + ecx*8], eax
@@ -133,7 +133,7 @@ BITS 64
     ; ---- 16 KiB stack (in .bss, set up by linker) ----
     mov   rsp, __stack_top
 
-    ; kmain(void *mbi /* in edi already */)
+    ; kmain(void *mbi /* in edi */)
     call  kmain
 .halt:
     cli

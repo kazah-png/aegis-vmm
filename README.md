@@ -41,7 +41,7 @@ The formal model (`formal/`) proves three properties over the 4-level EPT walk:
 
 ```
 aegis-vmm/
-├── boot/multiboot2.asm     Multiboot2 header, GDT64, identity map, → long mode
+├── boot/multiboot2.asm     Multiboot header, GDT64, identity map, → long mode
 ├── include/                types.h serial.h cpu.h vmx.h mm.h vmm.h
 ├── src/                    main.c serial.c cpu.c vmx_asm.asm vmx.c mm.c vmexit.c
 ├── guest/payload.asm       flat-binary guest (CPUID leaf, COM1 I/O, OOB trip)

@@ -23,7 +23,7 @@ STATIC_ASSERT(sizeof(struct ept_pte) == 8, ept_pte_size);
 extern u64 g_guest_phys_base;
 extern u64 g_guest_phys_limit;
 
-void mm_init(u64 mem_avail_top);
+void mm_init(struct multiboot_info *mbi);
 void mm_next_frame(u64 *frame);
 u64  mm_alloc_page(void);              /* returns a frame number (page-sized) */
 u64  ept_build(u64 guest_base, u64 guest_limit, u64 host_frame);

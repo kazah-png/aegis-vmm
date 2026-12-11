@@ -33,8 +33,38 @@ struct mb2_tag {
     u32 size;
 };
 
+/* Multiboot v1 boot information structure (the boot asm passes EBX). */
+#define MULTIBOOT_INFO_MMAP_FLAG (1u << 6)  /* bit 6: memory map provided */
+
 struct multiboot_info {
-    u32 total_size;
-    u32 reserved;
-    /* tags follow; parse by walking (size, 8-aligned). */
-};
+    u32 flags;
+    u32 mem_lower;
+    u32 mem_upper;
+    u32 boot_device;
+    u32 cmdline;
+    u32 mods_count;
+    u32 mods_addr;
+    u32 syms1, syms2, syms3, syms4;
+    u32 mmap_length;
+    u32 mmap_addr;
+    u32 drives_length;
+    u32 drives_addr;
+    u32 config_table;
+    u32 boot_loader_name;
+    u32 apm_table;
+    u32 vbe_control_info;
+    u32 vbe_mode_info;
+    u16 vbe_mode;
+    u16 vbe_interface_seg;
+    u16 vbe_interface_off;
+    u16 vbe_interface_len;
+} __attribute__((packed));
+
+/* One Multiboot memory-map entry; `type` 1 = available RAM. */
+struct multiboot_mmap_entry {
+    u32 size;          /* bytes (excluding size) */
+    u64 addr;
+    u64 len;
+    u32 type;
+} __attribute__((packed));
+#define MULTIBOOT_MMAP_AVAILABLE 1u

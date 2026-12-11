@@ -25,7 +25,7 @@ void kmain(void *mbi) {
     kprintf("host: %s\n", "x86_64 (Long Mode)");
 
     cpu_check_vmx();
-    mm_init(0);
+    mm_init((struct multiboot_info *)mbi);
 
     /* Host physical address of the payload blob == its VMA (identity map). */
     u64 blob = (u64)(unsigned long)__guest_start;

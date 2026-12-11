@@ -1,9 +1,10 @@
-/* mm.c — simple physical page allocator + 4-level EPT builder (SDM §28.3).
+/* mm.c — physical page allocator driven by the Multiboot memory map, plus the
+ * 4-level EPT builder (SDM §28.3).
  *
- * The demo hypervisor uses a tiny static arena of zeroed 4 KiB pages to hold
- * the PML4/PDPT/PD/PT and the VMX regions; real hardware would pull frame
- * numbers from the multiboot memory map. Frame numbers are used throughout so
- * `* 4096` yields the physical address.
+ * At boot the kernel receives a Multiboot v1 info block (EBX). We scan its
+ * available-RAM entries, pick a suitable identity-mapped region below 1 GiB,
+ * and bump-allocate 4 KiB frames from it. `frame * 4096` is the host physical
+ * address of any page we hand out.
  */
 
 #include "types.h"
@@ -11,38 +12,67 @@
 #include "cpu.h"
 #include "serial.h"
 
-/* --- tiny static arena (identity-mapped low memory, zeroed by boot .bss) --- */
-#define ARENA_PAGES 1024u
-static u64 arena_bitmap[(ARENA_PAGES + 63) / 64];
+/* --- physical allocator range (from the mmap) --- */
+static u64 p_base;   /* physical base (bytes), page-aligned */
+static u64 p_frames; /* total usable frames in range */
+static u64 p_next;   /* next free frame index within range */
+static bool p_ready = false;
 
-static u64 next_frame = 0x1000; /* start above common low memory */
-
-static void mark_used(u64 frame) {
-    arena_bitmap[frame / 64] |= (1ull << (frame % 64));
+/* Pick the first available region >= 16 MiB, below 1 GiB, after the 1 MiB mark. */
+static bool region_ok(u64 addr, u64 len) {
+    return addr >= 0x100000ull && (addr + len) <= 0x40000000ull
+        && len >= (16ull << 20);
 }
 
-void mm_init(u64 mem_avail_top) {
-    (void)mem_avail_top;
-    for (u32 i = 0; i < (ARENA_PAGES + 63) / 64; i++) arena_bitmap[i] = 0;
+void mm_init(struct multiboot_info *mbi) {
+    p_ready = false;
+    if (mbi && (mbi->flags & MULTIBOOT_INFO_MMAP_FLAG) && mbi->mmap_addr) {
+        u8 *cursor = (u8 *)(u64)mbi->mmap_addr;
+        u32 rem = mbi->mmap_length;
+        while (rem >= sizeof(struct multiboot_mmap_entry)) {
+            struct multiboot_mmap_entry *e = (struct multiboot_mmap_entry *)cursor;
+            u32 total = e->size + 4;               /* size field + rest */
+            if (total < sizeof(*e) || total > rem) break;
+            if (e->type == MULTIBOOT_MMAP_AVAILABLE && region_ok(e->addr, e->len)) {
+                u64 base = ALIGN_UP(e->addr, PAGE_SIZE);
+                u64 avail = e->len - (base - e->addr);
+                p_base = base;
+                p_frames = avail / PAGE_SIZE;
+                p_next = 0;
+                p_ready = true;
+                kprintf("[mm] mmap region base=%#llx len=%#llx (%u frames)\n",
+                        base, avail, (u32)p_frames);
+                break;
+            }
+            cursor += total;
+            rem -= total;
+        }
+    }
+    if (!p_ready) {
+        /* Fallback (no mmap): bump from 8 MiB identity-mapped low memory. */
+        p_base = 0x00800000ull;
+        p_frames = (32ull << 20) / PAGE_SIZE;
+        p_next = 0;
+        p_ready = true;
+        kprintf("[mm] no mmap; using fallback low-memory region\n");
+    }
 }
 
 void mm_next_frame(u64 *frame) {
-    for (; *frame < ARENA_PAGES; (*frame)++) {
-        if ((arena_bitmap[*frame / 64] & (1ull << (*frame % 64))) == 0) {
-            mark_used(*frame);
-            return;
-        }
+    if (p_next >= p_frames) {
+        kprintf("[mm] OUT OF PHYSICAL MEMORY\n");
+        for (;;) hlt();
     }
-    for (;;) hlt(); /* OOM */
+    *frame = (p_base / PAGE_SIZE) + p_next;
+    p_next++;
 }
 
 u64 mm_alloc_page(void) {
-    u64 f = next_frame;
-    mm_next_frame(&next_frame);
-    /* zero the page */
-    u8 *p = (u8 *)(f * PAGE_SIZE);
+    u64 frame = 0;
+    mm_next_frame(&frame);
+    u8 *p = (u8 *)(frame * PAGE_SIZE);
     for (u32 i = 0; i < PAGE_SIZE; i++) p[i] = 0;
-    return f;
+    return frame;
 }
 
 void ept_set_mem_type(ept_pte_t *e, u64 type) {
@@ -68,9 +98,6 @@ u64 ept_build(u64 guest_base, u64 guest_limit, u64 host_frame) {
     u64 start_page = ALIGN_DOWN(guest_base, PAGE_SIZE) >> 12;
     u64 end_page = ALIGN_UP(guest_limit, PAGE_SIZE) >> 12;
 
-    /* Only one 4K page of the window is mapped per PD->PT in this demo's
-     * linear 0..2 MiB range; for simplicity each 2 MiB PD entry uses 4K PTs.
-     * We allocate one PT for the whole requested window (<= 2 MiB). */
     u64 fpt;
     ept_pte_t *pt = new_table(&fpt);
 
@@ -93,8 +120,8 @@ u64 ept_build(u64 guest_base, u64 guest_limit, u64 host_frame) {
         }
     }
 
-    u64 eptp = (fpml4 << 12) | (3ull << 3) | 6ull; /* PML4 phys | 4-level walk | WB */
-    kprintf("[mm] EPT built: pml4=%#x pdpt=%#x pd=%#x pt=%#x eptp=%#x (guest %#x..%#x)\n",
+    u64 eptp = (fpml4 << 12) | (3ull << 3) | 6ull; /* PML4 phys | 4-level | WB */
+    kprintf("[mm] EPT pml4=%#llx pdpt=%#llx pd=%#llx pt=%#llx eptp=%#llx (guest %#llx..%#llx)\n",
             fpml4 << 12, fpdpt << 12, fpd << 12, fpt << 12, eptp, guest_base, guest_limit);
     return eptp;
 }

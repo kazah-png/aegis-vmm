@@ -22,12 +22,18 @@ jobs:
       - name: Build ISO (best-effort; needs grub-mkrescue + mtools)
         run: make iso || echo "[warn] ISO build failed; skipping boot-via-GRUB"
 
-      - name: Headless QEMU integration (boot ISO via GRUB)
+      - name: Headless QEMU integration (boot ISO via GRUB, best-effort)
         continue-on-error: true
         run: |
           make test-qemu || true
-          echo "--- asserting serial markers ---"
-          grep -E '=== AEGIS-VMM|VMXON|VMLAUNCH|EPT VIOLATION' qemu-out.txt && echo "[OK] kernel reached kmain (banner on serial)" || echo "[warn] kernel banner absent (GRUB menu booted but kmain may not print under TCG; needs KVM/nested VMX for full run)"
+          echo "--- result ---"
+          if grep -qE '=== AEGIS-VMM|VMXON|VMLAUNCH|EPT VIOLATION' qemu-out.txt; then
+            echo "[OK] kernel reached kmain (banner on serial)"
+          elif grep -q 'AEGIS-VMM micro-hypervisor' qemu-out.txt; then
+            echo "[OK] GRUB booted the ISO menu (kernel run needs KVM/nested-VTX; not available on this TCG runner)"
+          else
+            echo "[warn] no serial output (QEMU/GRUB boot did not print)"
+          fi
 
   formal:
     runs-on: ubuntu-latest

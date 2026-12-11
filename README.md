@@ -3,6 +3,8 @@
 [![CI](https://github.com/kazah-png/aegis-vmm/actions/workflows/build-and-verify.yml/badge.svg)](https://github.com/kazah-png/aegis-vmm/actions/workflows/build-and-verify.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+**Maintainer:** [Kazah](https://github.com/kazah-png) — sole contributor.
+
 **A**symmetrical **E**xecution & **G**uarded **I**solation **S**ystem — a bare-metal
 x86_64 **Type-1 micro-hypervisor** (Intel VT-x / VMX, 4-level EPT) written in
 **C17 + NASM x86_64**, paired with a **zero-`sorry` formal proof in Lean 4** of

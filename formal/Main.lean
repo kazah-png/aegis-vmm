@@ -4,6 +4,7 @@ type-checking of EptModel.lean and Isolation.lean.
 -/
 import Aegis.EptModel
 import Aegis.Isolation
+import Aegis.IsolationTest
 
 namespace Aegis
 
@@ -17,4 +18,4 @@ theorem isolationWitness (root : PML4) (base limit : Nat)
 end Aegis
 
 def main : IO Unit := do
-  IO.println "AEGIS-VMM formal proof: EptModel + Isolation checked (zero sorry)."
+  IO.println "AEGIS-VMM formal proof: EptModel + Isolation + IsolationTest checked (zero sorry)."

@@ -1,5 +1,8 @@
 # AEGIS-VMM
 
+[![CI](https://github.com/kazah-png/aegis-vmm/actions/workflows/build-and-verify.yml/badge.svg)](https://github.com/kazah-png/aegis-vmm/actions/workflows/build-and-verify.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 **A**symmetrical **E**xecution & **G**uarded **I**solation **S**ystem — a bare-metal
 x86_64 **Type-1 micro-hypervisor** (Intel VT-x / VMX, 4-level EPT) written in
 **C17 + NASM x86_64**, paired with a **zero-`sorry` formal proof in Lean 4** of
@@ -10,9 +13,10 @@ own or are contracted to test the hardware they run it on. It installs a Type-1
 hypervisor (ring −1) on the underlying machine and uses MSRs / VMCS / CR0/CR4.
 Run it only on hardware you control, under QEMU for development.
 
-> **Status: WIP — formal proof verified locally; C bare-metal build + QEMU
-> integration validated on GitHub Actions CI (this host lacks a bare-metal
-> toolchain).**
+> **Status: CI-validated.** The Lean 4 proof is verified (`lake build`, zero
+> `sorry`); the C17/NASM kernel compiles to a Multiboot2 ELF + ISO and boots
+> headless in QEMU on GitHub Actions. This host boots the binary via GRUB (QEMU
+> `-kernel` only loads a 32-bit ELF for multiboot).
 
 ## What it is
 

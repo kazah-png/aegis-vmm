@@ -61,6 +61,35 @@ void vmexit_dispatch(struct guest_regs *regs) {
         vmxoff_and_stop("guest-halt");
         break;
 
+    case EXIT_REASON_MSR_READ:
+    case EXIT_REASON_MSR_WRITE: {
+        /* RCX = MSR index; RAX:RDX = data. Passthrough for the MSRs a
+         * 64-bit guest actually needs; ignore the rest as 0. */
+        u32 msr = (u32)(vmread(EXIT_QUALIFICATION) & 0xFFFFFFFFu);
+        if (reason == EXIT_REASON_MSR_READ) {
+            u64 v = 0;
+            switch (msr) {
+            case 0x10u:       v = rdmsr(0x10); break;       /* TSC */
+            case 0x277u:      v = rdmsr(0x277); break;      /* IA32_PAT */
+            case 0xC0000080u: v = rdmsr(0xC0000080); break; /* EFER */
+            default:          v = 0; break;
+            }
+            regs->rax = (u32)v;
+            regs->rdx = (u32)(v >> 32);
+            kprintf("[vmexit] MSR read %#x -> %#llx\n", msr, v);
+        } else {
+            u64 v = ((u64)(u32)regs->rdx << 32) | (u32)regs->rax;
+            switch (msr) {
+            case 0x277u:      wrmsr(0x277, v); break;
+            case 0xC0000080u: wrmsr(0xC0000080, v); break;
+            default:          break;                        /* ignore */
+            }
+            kprintf("[vmexit] MSR write %#x = %#llx\n", msr, v);
+        }
+        advance_rip(vmread(VM_EXIT_INSTR_LEN));
+        break;
+    }
+
     case EXIT_REASON_EPT_VIOLATION: {
         u64 gpa = vmread(GUEST_PHYSICAL_ADDRESS);
         u64 qual = vmread(EXIT_QUALIFICATION);

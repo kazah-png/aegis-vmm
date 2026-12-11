@@ -56,6 +56,7 @@ at the guest payload).
 |--------|------|--------|
 | CPUID  | 10   | emulate; `0x40000000` → `"AEGIS-VMM\0\0\0"`; advance RIP |
 | HLT    | 12   | log clean halt, VMXOFF + debug-exit (port 0x501) |
+| MSR read/write | 31/32 | passthrough for EFER/PAT/TSC, else 0/ignore; advance RIP |
 | EPT violation | 48 | log `GPA`+`QUAL`, quarantine, VMXOFF + debug-exit |
 
 ## Limits & status

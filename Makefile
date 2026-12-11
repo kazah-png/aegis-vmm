@@ -64,7 +64,7 @@ iso: $(KERNEL) boot/boot.iso.cfg
 	mkdir -p $(BUILD)/iso/boot/grub
 	cp $(KERNEL) $(BUILD)/iso/boot/aegis-vmm.elf
 	cp boot/boot.iso.cfg $(BUILD)/iso/boot/grub/grub.cfg
-	grub-mkrescue -o $(ISO) $(BUILD)/iso 2>/dev/null
+	grub-mkrescue -o $(ISO) $(BUILD)/iso
 	@echo "[+] built $(ISO)"
 else
 iso:

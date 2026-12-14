@@ -44,6 +44,7 @@ The expected markers the hypervisor logs at each stage:
 | `IA32_FEATURE_CONTROL locked` + `VMXON … VMLAUNCH` | VT-x lifecycle OK |
 | `CPUID 0x40000000 -> "AEGIS-VMM"` | guest probed the hypervisor leaf |
 | `MSR read / MSR write` | guest `rdmsr`/`wrmsr` intercepted via the MSR bitmap |
+| `[vmexit] IO OUT port 0x3f8` | guest `OUT 0x3F8` intercepted and emulated to host COM1 |
 | `EPT VIOLATION BLOCKED: GPA=0x00500000` | out-of-window guest access quarantined (exit 48) |
 
 Run on such a host:

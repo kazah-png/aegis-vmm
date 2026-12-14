@@ -108,6 +108,7 @@ enum exit_reason {
 #define CPU_BASED_CR8_LOAD_EXITING       (1u << 19)
 #define CPU_BASED_CR8_STORE_EXITING      (1u << 20)
 #define CPU_BASED_USE_MSR_BITMAPS        (1u << 28)
+#define CPU_BASED_USE_IO_BITMAPS          (1u << 25)
 #define CPU_BASED_CPUID_EXITING          (1u << 10)
 #define CPU_BASED_ACTIVATE_SECONDARY     (1u << 31)
 

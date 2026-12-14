@@ -16,6 +16,7 @@ struct vcpu {
     u64 vmcs_region;
     u64 eptp;           /* EPT pointer with flags */
     u64 msr_bitmap;     /* 4-page MSR-interception bitmap (host phys) */
+    u64 io_bitmap_a;    /* 2-page I/O bitmap (host phys); A covers ports 0-7FFF */
     bool launched;
 };
 

@@ -56,6 +56,20 @@ void vmexit_dispatch(struct guest_regs *regs) {
         advance_rip(vmread(VM_EXIT_INSTR_LEN));
         break;
     }
+    case EXIT_REASON_IO: {
+        /* EXIT_QUALIFICATION: bit0 = direction (0 IN, 1 OUT); bits 16:31 = port. */
+        u32 qual = (u32)vmread(EXIT_QUALIFICATION);
+        u32 port = (qual >> 16) & 0xFFFFu;
+        bool is_out = (qual & 1u) != 0;
+        if (is_out && port == 0x3F8) {
+            serial_putc((char)(regs->rax & 0xFF));   /* emulate guest COM1 OUT */
+        } else {
+            kprintf("[vmexit] IO %s port %#x size=%u\n", is_out ? "OUT" : "IN",
+                    port, (qual >> 2) & 3u);
+        }
+        advance_rip(vmread(VM_EXIT_INSTR_LEN));
+        break;
+    }
     case EXIT_REASON_HLT:
         kprintf("[vmexit] guest HLT: clean halt\n");
         vmxoff_and_stop("guest-halt");

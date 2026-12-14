@@ -100,18 +100,35 @@ static u64 vmx_msr_bitmap_build(void) {
     return base * PAGE_SIZE;
 }
 
+/* Build and install the I/O bitmap (2 pages, SDM §24.6.4). Bit 1 (0x2) of a
+ * port's byte intercepts OUT; bit 0 (0x1) intercepts IN. We intercept the
+ * guest's OUT to COM1 (0x3F8) and emulate it in the VM-Exit handler. */
+static u64 vmx_io_bitmap_build(void) {
+    u64 base = mm_alloc_page();            /* contiguous pages from bump allocator */
+    mm_alloc_page();
+    u8 *map = (u8 *)(base * PAGE_SIZE);
+    for (u32 i = 0; i < 2 * PAGE_SIZE; i++) map[i] = 0;
+    map[0x3F8] = 0x2;                      /* intercept OUT to COM1 */
+    return base * PAGE_SIZE;
+}
+
 void vcpu_setup(struct vcpu *vc, u64 guest_entry, u64 host_rsp) {
     vcpu_regions_init(vc);
 
     vc->msr_bitmap = vmx_msr_bitmap_build();
     vmwrite(MSR_BITMAP, vc->msr_bitmap);
 
+    vc->io_bitmap_a = vmx_io_bitmap_build();   /* A covers ports 0x0000-0x7FFF */
+    vmwrite(IO_BITMAP_A, vc->io_bitmap_a);
+    vmwrite(IO_BITMAP_B, vc->io_bitmap_a + PAGE_SIZE); /* B covers 0x8000-0xFFFF */
+
     /* --- execution controls --- */
     u32 pin = adjs(IA32_VMX_TRUE_PINBASED_CTLS, 0);
 
     u32 primary = adjs(IA32_VMX_TRUE_PROCBASED_CTLS,
                        CPU_BASED_HLT_EXITING | CPU_BASED_CPUID_EXITING |
-                       CPU_BASED_ACTIVATE_SECONDARY | CPU_BASED_USE_MSR_BITMAPS);
+                       CPU_BASED_ACTIVATE_SECONDARY | CPU_BASED_USE_MSR_BITMAPS |
+                       CPU_BASED_USE_IO_BITMAPS);
 
     /* Secondary controls only valid when bit31 (activate secondary) is set
      * and the PROCBASED_CTLS2 MSR is present / supported. */

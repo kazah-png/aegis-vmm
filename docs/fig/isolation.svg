@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="430" viewBox="0 0 760 430" font-family="ui-monospace,Menlo,Consolas,monospace">
+  <rect width="760" height="430" fill="#0b0f14"/>
+  <text x="30" y="40" fill="#9ab7ff" font-size="15" font-weight="bold">EPT spatial isolation (formal, zero `sorry`)</text>
+
+  <!-- guest window bar -->
+  <text x="30" y="66" fill="#7d8a99" font-size="11">guest physical window</text>
+  <rect x="30" y="74" width="560" height="34" rx="4" fill="#0f1a12" stroke="#2b5a3c"/>
+  <rect x="30" y="74" width="380" height="34" rx="4" fill="#13351f" stroke="#2b5a3c"/>
+  <text x="220" y="95" text-anchor="middle" fill="#a5d6a7" font-size="12">[0x00000000, 0x00200000) · frames 0..511</text>
+  <text x="30" y="124" fill="#a5d6a7" font-size="11">leaf entries present only here → guest can never land outside</text>
+
+  <!-- EPT boxes -->
+  <rect x="30" y="148" width="680" height="120" rx="8" fill="#10171f" stroke="#2a3a4d"/>
+  <text x="46" y="170" fill="#9ab7ff" font-size="12" font-weight="bold">4-level walk (eptTranslate)</text>
+  <g font-size="11" fill="#dbe4ee">
+    <rect x="46" y="184" width="70" height="26" rx="6" fill="#131a22" stroke="#ffab40"/><text x="81" y="200" text-anchor="middle">PML4</text>
+    <line x1="118" y1="197" x2="138" y2="197" stroke="#ffab40"/>
+    <rect x="140" y="184" width="70" height="26" rx="6" fill="#131a22" stroke="#ffab40"/><text x="175" y="200" text-anchor="middle">PDPT</text>
+    <line x1="212" y1="197" x2="232" y2="197" stroke="#ffab40"/>
+    <rect x="234" y="184" width="70" height="26" rx="6" fill="#131a22" stroke="#ffab40"/><text x="269" y="200" text-anchor="middle">PD</text>
+    <line x1="306" y1="197" x2="326" y2="197" stroke="#ffab40"/>
+    <rect x="328" y="184" width="70" height="26" rx="6" fill="#131a22" stroke="#ffab40"/><text x="363" y="200" text-anchor="middle">PT</text>
+  </g>
+  <text x="46" y="236" fill="#a5d6a7" font-size="11">present ∧ has R/W/X  ⟹  some(HPA in window)</text>
+  <text x="46" y="252" fill="#ff6b6b" font-size="11">absent/not-present/permission-less  ⟹  none (denied)</text>
+
+  <!-- host frame memory bar -->
+  <text x="30" y="292" fill="#7d8a99" font-size="11">host physical frames</text>
+  <rect x="30" y="300" width="560" height="34" rx="4" fill="#0f1118" stroke="#2a3a4d"/>
+  <rect x="30" y="300" width="60" height="34" rx="4" fill="#1c2a3a" stroke="#4468a0"/>
+  <text x="34" y="320" fill="#9fd0ff" font-size="10">f0..</text>
+  <text x="240" y="320" fill="#5a6675" font-size="10">… within-window host frames (mapped R|W|X)</text>
+
+  <!-- blocked frame -->
+  <rect x="480" y="292" width="180" height="44" rx="6" fill="#2a1416" stroke="#6a2b2e"/>
+  <text x="570" y="312" text-anchor="middle" fill="#ff8a7a" font-size="11" font-weight="bold">frame 1000 → blocked</text>
+  <text x="570" y="326" text-anchor="middle" fill="#7d5560" font-size="10">ept_host_disjointness</text>
+  <line x1="590" y1="334" x2="590" y2="348" stroke="#6a2b2e" stroke-width="2"/>
+  <polygon points="590,354 584,344 596,344" fill="#6a2b2e"/>
+
+  <rect x="30" y="376" width="700" height="52" rx="8" fill="#10171f" stroke="#2a3a4d"/>
+  <text x="46" y="396" fill="#a5d6a7" font-size="11">∃ e:  every present leaf reachable maps inside [base, limit)</text>
+  <text x="46" y="412" fill="#a5d6a7" font-size="11">⇒  any successful eptTranslate lands inside the window (ept_spatial_isolation)</text>
+  <text x="46" y="426" fill="#ff8a7a" font-size="11">⇒  any host frame outside is unreachable by any guest access (ept_host_disjointness)</text>
+</svg>

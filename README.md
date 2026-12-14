@@ -55,6 +55,25 @@ aegis-vmm/
 └── docs/                   ARCHITECTURE.md, FORMAL_SPEC.md
 ```
 
+## Demo run (expected serial on a nested-VT-x host)
+
+```
+=== AEGIS-VMM micro-hypervisor ===
+[cpu] IA32_FEATURE_CONTROL locked + VMX outside SMX
+[vmx] VMXON / VMCLEAR / VMPTRLD / VMLAUNCH
+[vmexit] CPUID 0x40000000 -> "AEGIS-VMM"
+[vmexit] MSR read 0x10 -> 0x...        (guest rdmsr)
+[vmexit] MSR write 0x277 = 0x12345678  (guest wrmsr)
+[aegis] EPT VIOLATION BLOCKED: GPA=0x00500000 QUAL=...
+[aegis] out-of-window guest access quarantined by hardware EPT
+```
+
+## Visuals
+
+<p align="center"><img src="docs/fig/architecture.svg" width="740" alt="AEGIS-VMM architecture"></p>
+
+<p align="center"><img src="docs/fig/isolation.svg" width="740" alt="EPT spatial isolation proof"></p>
+
 ## Build & verify
 
 ```bash

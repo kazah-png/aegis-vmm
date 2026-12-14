@@ -45,13 +45,13 @@ void vmexit_dispatch(struct guest_regs *regs) {
             regs->rcx = 0x4D562D53;                 /* S-VM */
             regs->rdx = 0x0000004D;                 /* M\0\0\0 */
             kprintf("[vmexit] CPUID 0x40000000 -> \"AEGIS-VMM\"\n");
-        } else if (leaf == 0) {
-            regs->rax = 0x16;
-            regs->rbx = 0x756E6547;                 /* Genu */
-            regs->rcx = 0x6C65746E;                 /* ntel */
-            regs->rdx = 0x49656E69;                 /* ineI */
         } else {
-            regs->rax = 0; regs->rbx = 0; regs->rcx = 0; regs->rdx = 0;
+            /* Other leaves: pass through the host's real answer. */
+            struct cpuid_result r = cpuid(leaf);
+            regs->rax = r.eax; regs->rbx = r.ebx;
+            regs->rcx = r.ecx; regs->rdx = r.edx;
+            kprintf("[vmexit] CPUID %#x -> %#x %#x %#x %#x\n",
+                    leaf, r.eax, r.ebx, r.ecx, r.edx);
         }
         advance_rip(vmread(VM_EXIT_INSTR_LEN));
         break;

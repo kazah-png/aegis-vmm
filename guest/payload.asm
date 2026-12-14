@@ -26,6 +26,13 @@ _start:
     out   dx, al                 ; pass-through to physical UART
     jmp   .print
 .done:
+    ; ---- (2b) MSR read/write (intercepted by the msr-bitmap; exits 31/32) ----
+    mov   ecx, 0x10
+    rdmsr                  ; read TSC -> edx:eax
+    mov   ecx, 0x277       ; IA32_PAT
+    mov   eax, 0x12345678
+    xor   edx, edx
+    wrmsr
     ; ---- (3) out-of-bounds load: 0x00500000 is OUTSIDE [0, 0x200000) ----
     mov   rax, qword [0x00500000]   ; triggers EPT Violation (exit 48)
     ; should never reach here if the hypervisor quarantines correctly:

@@ -43,6 +43,7 @@ The expected markers the hypervisor logs at each stage:
 | `=== AEGIS-VMM micro-hypervisor ===` | kernel reached `kmain` (boot OK) |
 | `IA32_FEATURE_CONTROL locked` + `VMXON … VMLAUNCH` | VT-x lifecycle OK |
 | `CPUID 0x40000000 -> "AEGIS-VMM"` | guest probed the hypervisor leaf |
+| `MSR read / MSR write` | guest `rdmsr`/`wrmsr` intercepted via the MSR bitmap |
 | `EPT VIOLATION BLOCKED: GPA=0x00500000` | out-of-window guest access quarantined (exit 48) |
 
 Run on such a host:

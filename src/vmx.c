@@ -72,15 +72,46 @@ static void vcpu_regions_init(struct vcpu *vc) {
     kprintf("[vmx] VMX basic=%#x revision=%#x\n", basic, rev);
 }
 
+/* Set one MSR's intercept bit in a 4-page MSR bitmap (SDM §24.6.9).
+ * Bitmap layout: page0/2 = read/write for MSRs 0x00000000-0x00001FFF;
+ * page1/3 = read/write for MSRs 0xC0000000-0xC0001FFF. */
+static void msr_bitmap_set(u8 *map, u32 msr, bool is_read) {
+    u32 page_base = 0;
+    if (msr >= 0xC0000000u) { msr -= 0xC0000000u; page_base = 1; }
+    if (!is_read) page_base += 2;
+    u8 *page = map + page_base * PAGE_SIZE;
+    u32 off = msr * 8;
+    page[off / 8] |= (u8)(1u << (off % 8));
+}
+
+/* Build and install the MSR bitmap; returns its host physical base. */
+static u64 vmx_msr_bitmap_build(void) {
+    u64 base = mm_alloc_page();       /* bump allocator hands out contiguous frames */
+    for (u32 i = 1; i < 4; i++) mm_alloc_page(); /* 4 contiguous pages total */
+    u8 *map = (u8 *)(base * PAGE_SIZE);
+    for (u32 i = 0; i < 4 * PAGE_SIZE; i++) map[i] = 0;
+    /* Intercept the MSRs we want to emulate/trace. */
+    msr_bitmap_set(map, 0x10u, true);      /* TSC  read */
+    msr_bitmap_set(map, 0x10u, false);     /* TSC  write */
+    msr_bitmap_set(map, 0x277u, true);     /* PAT  read */
+    msr_bitmap_set(map, 0x277u, false);    /* PAT  write */
+    msr_bitmap_set(map, 0xC0000080u, true);/* EFER read */
+    msr_bitmap_set(map, 0xC0000080u, false);/* EFER write */
+    return base * PAGE_SIZE;
+}
+
 void vcpu_setup(struct vcpu *vc, u64 guest_entry, u64 host_rsp) {
     vcpu_regions_init(vc);
+
+    vc->msr_bitmap = vmx_msr_bitmap_build();
+    vmwrite(MSR_BITMAP, vc->msr_bitmap);
 
     /* --- execution controls --- */
     u32 pin = adjs(IA32_VMX_TRUE_PINBASED_CTLS, 0);
 
     u32 primary = adjs(IA32_VMX_TRUE_PROCBASED_CTLS,
                        CPU_BASED_HLT_EXITING | CPU_BASED_CPUID_EXITING |
-                       CPU_BASED_ACTIVATE_SECONDARY);
+                       CPU_BASED_ACTIVATE_SECONDARY | CPU_BASED_USE_MSR_BITMAPS);
 
     /* Secondary controls only valid when bit31 (activate secondary) is set
      * and the PROCBASED_CTLS2 MSR is present / supported. */

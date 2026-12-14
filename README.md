@@ -63,6 +63,12 @@ make test-qemu  # headless QEMU boot; expects [AEGIS-VMM] serial + EPT-48 log
 cd formal && lake build    # verify the Lean 4 proof
 ```
 
+No GNU toolchain? (e.g. Windows with LLVM + NASM) build with clang/lld:
+
+```bash
+bash scripts/build-local.sh   # -> build-local/aegis-vmm.elf
+```
+
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/FORMAL_SPEC.md](docs/FORMAL_SPEC.md) and
 [docs/VERIFICATION.md](docs/VERIFICATION.md) (what CI proves vs. what needs a
 real nested-VT-x host).

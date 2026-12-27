@@ -16,9 +16,10 @@ hypervisor (ring −1) on the underlying machine and uses MSRs / VMCS / CR0/CR4.
 Run it only on hardware you control, under QEMU for development.
 
 > **Status: CI-validated.** The Lean 4 proof is verified (`lake build`, zero
-> `sorry`); the C17/NASM kernel compiles to a Multiboot2 ELF + ISO and boots
-> headless in QEMU on GitHub Actions. This host boots the binary via GRUB (QEMU
-> `-kernel` only loads a 32-bit ELF for multiboot).
+> `sorry`); the C17/NASM kernel compiles to a Multiboot2 ELF, and the
+> ISO reached the GRUB menu in the recorded headless QEMU run. That observation
+> is not evidence that the kernel banner, guest execution or hardware isolation
+> ran successfully. See [the verification record](docs/VERIFICATION.md).
 
 ## What it is
 
@@ -78,7 +79,7 @@ aegis-vmm/
 
 ```bash
 make            # -> build/aegis-vmm.elf (and .iso if grub/xorriso present)
-make test-qemu  # headless QEMU boot; expects [AEGIS-VMM] serial + EPT-48 log
+make test-qemu  # headless boot attempt; inspect the observed console markers
 cd formal && lake build    # verify the Lean 4 proof
 ```
 

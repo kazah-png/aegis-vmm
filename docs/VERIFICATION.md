@@ -3,19 +3,50 @@
 What is proven/built by CI, and what still needs a real (nested-)VT-x host to
 run the hypervisor fully.
 
-## Proven and built on GitHub Actions (ubuntu-24.04)
+## Recorded checks on GitHub Actions (ubuntu-24.04)
 
 | Check | How | Result |
 |-------|-----|--------|
 | Formal EPT isolation | `cd formal && lake build` (Lean 4.36, no Mathlib) | ✅ `EptModel`, `Isolation`, `IsolationTest`, `Main` type-check; zero `sorry`/`axiom` |
 | Kernel compiles | `make` (`gcc -Wall -Wextra -Werror`) | ✅ ELF64 Multiboot2 kernel + flat guest payload |
-| Bootable ISO | `make iso` (`grub-mkrescue` + `xorriso` + `mtools`) | ✅ `aegis-vmm.iso` |
-| ISO boots GRUB | `make test-qemu` (QEMU TCG, headless) | ✅ GRUB loads the menu; a real kernel run needs nested VT-x |
+| ISO image | `make iso` (`grub-mkrescue` + `xorriso` + `mtools`) | Observed image creation; best-effort step |
+| ISO reaches GRUB | `make test-qemu` (QEMU TCG, headless) | Observed GRUB menu; best-effort step, not a kernel-run gate |
+
+### Evidence boundary
+
+The [December 14, 2026 run](https://github.com/kazah-png/aegis-vmm/actions/runs/49214889552)
+for [b500aa5](https://github.com/kazah-png/aegis-vmm/commit/b500aa5dfab4374608df9f16bd21f5f8f42c8447)
+completed its two jobs. The formal job built the four project modules
+and executable and completed its source check. The build job compiled
+the kernel and produced an ISO. The captured console showed the GRUB
+version and selected menu entry, but not the standalone kernel banner.
+A generic success line from the boot wrapper is not stronger evidence
+than the captured console. The ISO and QEMU steps are best-effort;
+a green workflow alone does not establish a successful boot past GRUB.
+This record applies to that commit, not later runs or other hosts.
+
+An **offline** reporting helper classifies an already-captured UTF-8
+console or GitHub job log without starting any process other than the
+Python reader:
+
+```bash
+python3 scripts/boot_evidence.py captured-console.log
+python3 -m unittest discover -s scripts -p 'test_*.py'
+```
+
+The output is `grub-menu-observed`, `kernel-banner-observed`, or
+`no-complete-marker`. The latter denotes missing evidence, not proof
+of a failed launch. A standalone full kernel banner is stronger than
+a menu label, but neither establishes that virtualization or memory
+isolation was exercised. The classifier deliberately does not infer
+those claims. It recognizes ANSI terminal decoration and timestamps,
+and rejects partial banner strings and shell-command echoes as kernel
+evidence. The pinned run above classifies as `grub-menu-observed`.
 
 ## What TCG cannot do
 
 QEMU's TCG emulator does not implement `VMXON`/`VMLAUNCH`/`VMRESUME` or nested
-VT-x, so under TCG the kernel boots up to the point of entering VMX and stops
+VT-x, so if the kernel reaches its hardware check under TCG, it stops
 (`cpu_check_vmx` sees no VMX and halts). That is expected and intentional.
 
 ## Running the real hypervisor (needs nested VT-x)

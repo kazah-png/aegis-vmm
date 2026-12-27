@@ -6,12 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Offline boot-evidence classifier with six regression tests: distinguish a
+  GRUB menu from the complete kernel banner in saved console/job logs.
+  Pin the observed December 14 CI evidence in the verification record;
+  clarify that the best-effort boot steps do not prove a kernel or
+  virtualization run.
 - **Concrete property tests** (`formal/Aegis/IsolationTest.lean`): apply the
   theorems to a hand-built EPT — GPA-0 lands inside `[0, 2 MiB)` and an
   out-of-window frame is unreachable. Imported by `Main.lean` so `lake build`
   checks it in CI.
-- **CI green**: bare-metal kernel builds to ELF + ISO and boots headless in
-  QEMU; `lake build` proves `EptModel`/`Isolation`/`IsolationTest` with zero
+- **CI green**: bare-metal kernel builds to ELF + ISO and the recorded
+  headless QEMU run reached the GRUB menu; `lake build` proves `EptModel`/`Isolation`/`IsolationTest` with zero
   `sorry` on GitHub Actions.
 - **Formal EPT model + proofs** (`formal/`): `ept_non_present_denies_access`,
   `ept_spatial_isolation`, `ept_host_disjointness` — zero `sorry`, zero axioms,

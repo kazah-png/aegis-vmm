@@ -22,3 +22,7 @@ formal/lakefile.olean
 # qemu logs
 *.log
 qemu-out.txt
+
+# Python maintenance tests
+__pycache__/
+*.pyc

@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from boot_evidence import classify
+from boot_evidence import classify, classify_lines
 
 
 SCRIPT = Path(__file__).with_name("boot_evidence.py")
@@ -60,6 +60,56 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertFalse(result.stdout)
                 self.assertIn("cannot read evidence", result.stderr)
+
+
+    def test_line_iterable_matches_text_and_consumes_suffix(self):
+        for text in (GRUB+"\r\n"+MENU, STAMP+BANNER+"\u2028noise",
+                     GRUB+"\r"+MENU+"\r"+BANNER, "noise\n"+MENU):
+            chunks = text.splitlines(keepends=True)
+            observed = []
+            def records():
+                for chunk in chunks:
+                    observed.append(chunk)
+                    yield chunk
+            self.assertEqual(classify_lines(records()), classify(text))
+            self.assertEqual(observed, chunks)
+
+        def incomplete_record():
+            yield BANNER+"\n"
+            raise UnicodeError("late decoding failure")
+        with self.assertRaises(UnicodeError):
+            classify_lines(incomplete_record())
+
+    def test_cli_streams_large_log_with_mixed_line_endings(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"captured console.log"
+            with log.open("wb") as stream:
+                stream.write((GRUB+"\r\n").encode())
+                for _ in range(100_000):
+                    stream.write(b"unrelated output\n")
+                stream.write((STAMP+MENU+"\r"+BANNER).encode())
+            result = subprocess.run([sys.executable, str(SCRIPT.resolve()), str(log)],
+                                    cwd=root, check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.strip(), "kernel-banner-observed")
+            self.assertEqual(result.stderr, "")
+
+    def test_cli_invalid_utf8_suffix_never_publishes_marker(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"console.log"
+            log.write_bytes((BANNER+"\n").encode()+b"noise\n"*5000+b"\xff")
+            result = subprocess.run([sys.executable, str(SCRIPT), str(log)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("cannot read evidence", result.stderr)
+
+    def test_cli_directory_is_not_a_log(self):
+        with tempfile.TemporaryDirectory() as root:
+            result = subprocess.run([sys.executable, str(SCRIPT), root],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("cannot read evidence", result.stderr)
 
 
 if __name__ == "__main__":

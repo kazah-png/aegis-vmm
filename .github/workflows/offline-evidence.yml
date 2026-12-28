@@ -1,0 +1,24 @@
+name: offline-evidence
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  classify-captured-logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test offline report classification
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+      - name: Check Python syntax
+        run: python3 -m py_compile scripts/boot_evidence.py scripts/test_boot_evidence.py

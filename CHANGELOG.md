@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Independent read-only offline-evidence CI runs the reporting suite.
+  Incremental log reading preserves marker precedence and waits for clean
+  EOF; four new regressions cover mixed separators, large logs, late
+  invalid UTF-8 and unopenable inputs. No kernel or proof changes.
 - Offline boot-evidence classifier with six regression tests: distinguish a
   GRUB menu from the complete kernel banner in saved console/job logs.
   Pin the observed December 14 CI evidence in the verification record;

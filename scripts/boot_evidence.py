@@ -3,8 +3,10 @@
 
 import argparse
 from collections.abc import Iterable
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 
@@ -49,13 +51,49 @@ def classify_lines(lines: Iterable[str]) -> str:
     return "no-complete-marker"
 
 
+def _signature(info: os.stat_result) -> tuple:
+    # Reading may change access time, so it is intentionally excluded.
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _regular_entry(path: Path) -> os.stat_result:
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("expected a regular saved log (not a link or device)")
+    return info
+
+
+def classify_log(path: Path) -> str:
+    """Read an ordinary saved file and reject observed changes to it.
+
+    This compares metadata, not content authenticity or an atomic snapshot.
+    The caller must provide a stable log, not a live stream.
+    """
+    before = _signature(_regular_entry(path))
+    flags = os.O_RDONLY
+    for name in ("O_NONBLOCK", "O_NOFOLLOW", "O_CLOEXEC", "O_BINARY"):
+        flags |= getattr(os, name, 0)
+    fd = os.open(path, flags)
+    try:
+        if _signature(os.fstat(fd)) != before:
+            raise OSError("saved log changed before reading")
+        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as log:
+            result = classify_lines(log)
+        if (_signature(os.fstat(fd)) != before
+                or _signature(_regular_entry(path)) != before):
+            raise OSError("saved log changed during reading")
+    finally:
+        os.close(fd)
+    return result
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log", type=Path, help="existing UTF-8 console or job log")
     args = parser.parse_args()
     try:
-        with args.log.open(encoding="utf-8") as log:
-            result = classify_lines(log)
+        result = classify_log(args.log)
     except (OSError, UnicodeError) as exc:
         print(f"cannot read evidence: {exc}", file=sys.stderr)
         return 2

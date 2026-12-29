@@ -45,10 +45,16 @@ evidence. The pinned run above classifies as `grub-menu-observed`.
 
 The CLI reads the UTF-8 log incrementally rather than loading the entire
 file into memory, and publishes a classification only after reaching a
-clean EOF. Invalid UTF-8 or a read error, even after an observed marker,
-returns exit code 2 with no classification on stdout. Memory use is
+clean EOF. Use a completed regular file, not a device, live pipe or final
+symlink.
+The helper checks the opened file and named entry against the original
+identity, mode, size and timestamps, and rejects observed changes before
+or during reading. This is a best-effort metadata comparison, not a
+guarantee of atomic snapshot, unchanged content or authentic evidence.
+Invalid UTF-8, read errors or observed file changes return exit code 2
+with no classification on stdout, even after an observed marker. Memory use is
 bounded by the longest line and the text reader's buffer. The independent
-`offline-evidence` workflow runs all ten reporting regressions on push
+`offline-evidence` workflow runs all fifteen reporting regressions on push
 and pull request; it does not build the kernel, start a VM, or validate
 hardware isolation.
 

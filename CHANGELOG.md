@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The offline evidence reader accepts only regular saved files, refuses
+  links and special files, and checks the opened object and named entry
+  before publishing a classification. Five inert regressions cover
+  replacement, FIFO substitution, late changes and stable files.
+  No kernel, proof, or VM execution changes.
+
 ### Added
 - Independent read-only offline-evidence CI runs the reporting suite.
   Incremental log reading preserves marker precedence and waits for clean

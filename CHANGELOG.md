@@ -13,6 +13,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   No kernel, proof, or VM execution changes.
 
 ### Added
+- Optional versioned JSON summary of saved-log classifications with
+  normalized marker counts and first logical line numbers; no log text
+  or path in the report. Four inert tests; no kernel, proof, or VM
+  execution changes.
 - Independent read-only offline-evidence CI runs the reporting suite.
   Incremental log reading preserves marker precedence and waits for clean
   EOF; four new regressions cover mixed separators, large logs, late

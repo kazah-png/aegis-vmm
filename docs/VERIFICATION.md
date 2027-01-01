@@ -31,6 +31,7 @@ Python reader:
 
 ```bash
 python3 scripts/boot_evidence.py captured-console.log
+python3 scripts/boot_evidence.py --json captured-console.log
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
@@ -42,6 +43,17 @@ isolation was exercised. The classifier deliberately does not infer
 those claims. It recognizes ANSI terminal decoration and timestamps,
 and rejects partial banner strings and shell-command echoes as kernel
 evidence. The pinned run above classifies as `grub-menu-observed`.
+
+The optional `--json` view reports the same classification with
+`schema_version: 1`, total `line_count`, and `markers` entries for
+`grub`, `menu`, and `kernel`. Each entry contains the number of
+normalized logical lines matching that marker and its one-based
+`first_line` (JSON null if absent). Line numbers include blank lines
+and the Unicode line separators accepted by the text classifier, so
+they are logical rather than raw-byte offsets. Repeated occurrences
+on one line count once for that marker. No original log text or file
+path is included. This is a more inspectable summary, not proof of
+authenticity, boot success, or isolation.
 
 The CLI reads the UTF-8 log incrementally rather than loading the entire
 file into memory, and publishes a classification only after reaching a

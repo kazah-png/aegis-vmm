@@ -1,5 +1,7 @@
 """Offline reporting regression tests; no VM or hardware access."""
 from pathlib import Path
+import json
+import random
 import os
 import subprocess
 import sys
@@ -9,7 +11,7 @@ from unittest.mock import patch
 
 import boot_evidence
 
-from boot_evidence import classify, classify_lines, classify_log
+from boot_evidence import classify, classify_lines, classify_log, summarize_lines, summarize_log
 
 
 SCRIPT = Path(__file__).with_name("boot_evidence.py")
@@ -40,6 +42,79 @@ class EvidenceTests(unittest.TestCase):
                      f"grep -q '{BANNER}' console.txt", BANNER+" truncated",
                      "other prefix "+BANNER, STAMP+'echo "'+BANNER+'"'):
             self.assertEqual(classify(text), "no-complete-marker", repr(text))
+
+    def test_summary_exact_logical_lines_and_marker_precedence(self):
+        chunks = [GRUB + "\r\n", "\n", STAMP + MENU + "\u2028",
+                  "echo " + BANNER + "\n", STAMP + BANNER + "\n",
+                  "\x1b[32m" + BANNER + "\x1b[0m", MENU]
+        expected = {"schema_version": 1, "classification": "kernel-banner-observed",
+                    "line_count": 7, "markers": {
+                        "grub": {"count": 1, "first_line": 1},
+                        "menu": {"count": 2, "first_line": 3},
+                        "kernel": {"count": 2, "first_line": 5}}}
+        self.assertEqual(summarize_lines(chunks), expected)
+        self.assertEqual(classify_lines(chunks), expected["classification"])
+        self.assertEqual(summarize_lines([]), {
+            "schema_version": 1, "classification": "no-complete-marker",
+            "line_count": 0, "markers": {name: {"count": 0, "first_line": None}
+                                        for name in ("grub", "menu", "kernel")}})
+
+    def test_seeded_marker_count_and_first_line_ledger(self):
+        rng = random.Random(67114)
+        samples = [(GRUB, "grub"), (MENU, "menu"), (BANNER, "kernel"),
+                   ("echo " + BANNER, None), ("noise", None), ("", None)]
+        for size in (1, 10, 1024, 16384):
+            lines = []
+            positions = {name: [] for name in ("grub", "menu", "kernel")}
+            for n in range(1, size + 1):
+                line, name = rng.choice(samples)
+                if name:
+                    positions[name].append(n)
+                decoration = rng.choice(("", STAMP, "\x1b[32m", STAMP+"\x1b[32m"))
+                lines.append(decoration+line+rng.choice(("\n", "\r\n", "\u2028")))
+            result = summarize_lines(iter(lines))
+            want = ("kernel-banner-observed" if positions["kernel"]
+                    else "grub-menu-observed" if positions["grub"] and positions["menu"]
+                    else "no-complete-marker")
+            self.assertEqual(result["line_count"], size)
+            self.assertEqual(result["classification"], want)
+            self.assertEqual(result["markers"], {
+                name: {"count": len(found), "first_line": found[0] if found else None}
+                for name, found in positions.items()})
+            self.assertEqual(classify_lines(lines), want)
+
+    def test_json_cli_stable_schema_and_no_raw_log_text(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"ordinary.log"
+            for payload in (b"", (GRUB+"\r\n"+MENU).encode(),
+                            (BANNER+"\nnot-a-marker confidential-example").encode()):
+                log.write_bytes(payload)
+                result = subprocess.run([sys.executable, str(SCRIPT), "--json", str(log)],
+                                        check=True, capture_output=True, text=True)
+                self.assertEqual(json.loads(result.stdout), summarize_log(log))
+                self.assertEqual(json.loads(result.stdout)["classification"], classify_log(log))
+                self.assertEqual(result.stderr, "")
+                self.assertNotIn("confidential-example", result.stdout)
+                self.assertNotIn(str(log), result.stdout)
+
+    def test_json_never_publishes_invalid_suffix_or_changed_log(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"ordinary.log"
+            log.write_bytes((BANNER+"\n").encode()+b"noise\n"*5000+b"\xff")
+            result = subprocess.run([sys.executable, str(SCRIPT), "--json", str(log)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertFalse(result.stdout)
+            self.assertIn("cannot read evidence", result.stderr)
+            log.write_text(BANNER, encoding="utf-8")
+            def changed(lines):
+                result = summarize_lines(lines)
+                with log.open("a", encoding="utf-8") as out:
+                    out.write("\nextra")
+                return result
+            with patch.object(boot_evidence, "summarize_lines", side_effect=changed):
+                with self.assertRaisesRegex(OSError, "changed during"):
+                    summarize_log(log)
 
     def test_cli_returns_classification_not_hardware_status(self):
         with tempfile.TemporaryDirectory() as root:

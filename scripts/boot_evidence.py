@@ -3,6 +3,8 @@
 
 import argparse
 from collections.abc import Iterable
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -81,7 +83,40 @@ def _regular_entry(path: Path) -> os.stat_result:
     return info
 
 
-def _read_log(path: Path, reader):
+class _ObservedBytes(io.RawIOBase):
+    """Fingerprint exactly the raw bytes delivered to the text decoder."""
+
+    def __init__(self, fd, expected_size):
+        super().__init__()
+        self.fd = fd  # non-owning; _read_log closes the descriptor
+        self.expected_size = expected_size
+        self.count = 0
+        self.digest = hashlib.sha256()
+        self.eof = False
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        if not buffer:
+            return 0
+        # Read at most the observed extent plus one byte so growth
+        # cannot keep a fingerprint operation reading indefinitely.
+        block = os.read(self.fd, min(len(buffer), self.expected_size - self.count + 1))
+        if not block:
+            if self.count != self.expected_size:
+                raise OSError("saved log changed during reading")
+            self.eof = True
+            return 0
+        if self.count + len(block) > self.expected_size:
+            raise OSError("saved log changed during reading")
+        buffer[:len(block)] = block
+        self.count += len(block)
+        self.digest.update(block)
+        return len(block)
+
+
+def _read_log(path: Path, reader, *, fingerprint=False):
     """Read an ordinary saved file and reject observed changes to it.
 
     This compares metadata, not content authenticity or an atomic snapshot.
@@ -95,8 +130,16 @@ def _read_log(path: Path, reader):
     try:
         if _signature(os.fstat(fd)) != before:
             raise OSError("saved log changed before reading")
-        with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as log:
-            result = reader(log)
+        if fingerprint:
+            raw = _ObservedBytes(fd, before[3])
+            with io.TextIOWrapper(io.BufferedReader(raw), encoding="utf-8") as log:
+                result = reader(log)
+                if not raw.eof:
+                    raise OSError("saved log not completely read")
+            result = dict(result, source_bytes=raw.count, source_sha256=raw.digest.hexdigest())
+        else:
+            with os.fdopen(fd, "r", encoding="utf-8", closefd=False) as log:
+                result = reader(log)
         if (_signature(os.fstat(fd)) != before
                 or _signature(_regular_entry(path)) != before):
             raise OSError("saved log changed during reading")
@@ -109,8 +152,8 @@ def classify_log(path: Path) -> str:
     return _read_log(path, classify_lines)
 
 
-def summarize_log(path: Path) -> dict:
-    return _read_log(path, summarize_lines)
+def summarize_log(path: Path, *, fingerprint=False) -> dict:
+    return _read_log(path, summarize_lines, fingerprint=fingerprint)
 
 
 def main() -> int:
@@ -118,9 +161,14 @@ def main() -> int:
     parser.add_argument("log", type=Path, help="existing UTF-8 console or job log")
     parser.add_argument("--json", action="store_true",
                         help="include marker counts and first logical line numbers")
+    parser.add_argument("--fingerprint", action="store_true",
+                        help="include raw byte count and SHA-256 with --json")
     args = parser.parse_args()
+    if args.fingerprint and not args.json:
+        parser.error("--fingerprint requires --json")
     try:
-        result = summarize_log(args.log) if args.json else classify_log(args.log)
+        result = (summarize_log(args.log, fingerprint=args.fingerprint)
+                  if args.json else classify_log(args.log))
     except (OSError, UnicodeError) as exc:
         print(f"cannot read evidence: {exc}", file=sys.stderr)
         return 2

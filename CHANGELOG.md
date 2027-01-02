@@ -13,6 +13,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   No kernel, proof, or VM execution changes.
 
 ### Added
+- Opt-in SHA-256 and exact raw byte count of the completed offline saved
+  log for artifact comparison, bounded incremental reads and clean EOF.
+  Three inert reporting regressions; no kernel, proof, VM or hardware changes.
 - Optional versioned JSON summary of saved-log classifications with
   normalized marker counts and first logical line numbers; no log text
   or path in the report. Four inert tests; no kernel, proof, or VM

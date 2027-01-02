@@ -1,5 +1,6 @@
 """Offline reporting regression tests; no VM or hardware access."""
 from pathlib import Path
+import hashlib
 import json
 import random
 import os
@@ -96,6 +97,78 @@ class EvidenceTests(unittest.TestCase):
                 self.assertEqual(result.stderr, "")
                 self.assertNotIn("confidential-example", result.stdout)
                 self.assertNotIn(str(log), result.stdout)
+
+    def test_fingerprint_exact_bytes_and_unchanged_legacy_schema(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"ordinary.log"
+            reports = []
+            for payload in (b"", (BANNER+"\nnoise\n").encode(),
+                            (BANNER+"\r\nnoise\r\n").encode(),
+                            (STAMP+BANNER+"\u2028noise\r").encode(),
+                            ("ñ\r\n"*10000+BANNER).encode()):
+                log.write_bytes(payload)
+                result = subprocess.run([sys.executable, str(SCRIPT), "--json", "--fingerprint", str(log)],
+                                        check=True, capture_output=True, text=True)
+                report = json.loads(result.stdout)
+                self.assertEqual(report, summarize_log(log, fingerprint=True))
+                self.assertEqual(report.pop("source_bytes"), len(payload))
+                self.assertEqual(report.pop("source_sha256"), hashlib.sha256(payload).hexdigest())
+                self.assertEqual(report, summarize_log(log))
+                self.assertEqual(result.stderr, "")
+                self.assertNotIn(str(log), result.stdout)
+                reports.append(report)
+            self.assertEqual(reports[1], reports[2])
+            invalid = subprocess.run([sys.executable, str(SCRIPT), "--fingerprint", str(log)],
+                                     capture_output=True, text=True)
+            self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertIn("requires --json", invalid.stderr)
+
+    def test_fingerprint_short_reads_and_complete_utf8(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"ordinary.log"
+            raw = ("ñ\r\n"*15000+BANNER+"\u2028").encode()
+            log.write_bytes(raw)
+            real_read=os.read
+            descriptors=[]
+            def small_read(fd, count):
+                descriptors.append(fd)
+                return real_read(fd, min(count, 7))
+            with patch.object(boot_evidence.os,"read",side_effect=small_read):
+                report=summarize_log(log,fingerprint=True)
+            self.assertEqual(report["source_sha256"],hashlib.sha256(raw).hexdigest())
+            self.assertEqual(report["source_bytes"],len(raw))
+            self.assertEqual(report["line_count"],15001)
+            self.assertTrue(descriptors)
+            with self.assertRaises(OSError):
+                os.fstat(descriptors[0])
+
+    def test_fingerprint_invalid_suffix_or_changed_extent_has_no_report(self):
+        with tempfile.TemporaryDirectory() as root:
+            log = Path(root)/"ordinary.log"
+            raw = (BANNER+"\n").encode()+b"noise\n"*5000
+            log.write_bytes(raw+b"\xff")
+            result = subprocess.run([sys.executable, str(SCRIPT), "--json", "--fingerprint", str(log)],
+                                    capture_output=True, text=True)
+            self.assertEqual((result.returncode,result.stdout),(2,""))
+            self.assertIn("cannot read evidence",result.stderr)
+            for grow in (False,True):
+                log.write_bytes(raw)
+                real_read=os.read
+                changed=[]
+                def mutate(fd,count):
+                    actual=real_read(fd,min(count,8))
+                    if not changed:
+                        changed.append(fd)
+                        if grow:
+                            with log.open("ab") as out:out.write(b"!")
+                        else:
+                            with log.open("r+b") as out:out.truncate(8)
+                    return actual
+                with patch.object(boot_evidence.os,"read",side_effect=mutate):
+                    with self.assertRaisesRegex(OSError,"changed during"):
+                        summarize_log(log,fingerprint=True)
+                with self.assertRaises(OSError):
+                    os.fstat(changed[0])
 
     def test_json_never_publishes_invalid_suffix_or_changed_log(self):
         with tempfile.TemporaryDirectory() as root:

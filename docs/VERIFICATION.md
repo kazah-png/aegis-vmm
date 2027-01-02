@@ -32,6 +32,7 @@ Python reader:
 ```bash
 python3 scripts/boot_evidence.py captured-console.log
 python3 scripts/boot_evidence.py --json captured-console.log
+python3 scripts/boot_evidence.py --json --fingerprint captured-console.log
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
@@ -54,6 +55,17 @@ they are logical rather than raw-byte offsets. Repeated occurrences
 on one line count once for that marker. No original log text or file
 path is included. This is a more inspectable summary, not proof of
 authenticity, boot success, or isolation.
+
+With `--json --fingerprint`, add `source_bytes` and `source_sha256` for
+the exact raw bytes delivered to the UTF-8 decoder, before any
+newline or terminal normalization. The SHA-256 is lowercase hex;
+a clean EOF and the existing descriptor/path observations are
+required before publication. Reads are bounded by the initial
+size plus one byte, so growth or early EOF rejects the report.
+The digest supports comparing copies of a saved artifact, not
+authenticating its origin or making any claim about execution.
+Without the option the existing schema-1 output is unchanged;
+`--fingerprint` without `--json` is an argument error.
 
 The CLI reads the UTF-8 log incrementally rather than loading the entire
 file into memory, and publishes a classification only after reaching a
